@@ -147,7 +147,7 @@ Here is other argument for configure engine and methods for working with it
 | `db_path` | `Path \| str` | `Path("aifunckit_runtine")` | Path to the SQLite database for RAG memory and cache. |
 | `provider` | `str` | `"ollama"` | AI provider (`"ollama"`, `"google_gemini"`, `"anthropic"`, etc.). |
 | `emb_model` | `str` | `"paraphrase-multilingual-MiniLM-L12-v2"` | Embedding model name used by FastEmbed/ONNX. |
-| `routing_model` | `str` | `"vector"` | Method routing strategy (`"vector"`, `"text"`, or `"blm"`). |
+| `routing_model` | `str` | `"vector"` | Method routing strategy (`"vector"`, `"text"`). |
 | `verbose` | `Optional[bool]` | `None` | Enable verbose console logging. |
 | `log_to_file` | `Optional[str]` | `"aifunckit.log"` | Log file path (`None` to disable file logging). |
 | `log_level` | `Optional[str \| int]` | `None` | Logging level (`"DEBUG"`, `"INFO"`, `"WARNING"`, `"ERROR"`). |
@@ -179,7 +179,7 @@ All custom exceptions inherit from the base framework exception class `__AIBaseE
 | :--- | :--- | :--- | :--- |
 | **Plugins & Routing** | `PluginNotFoundError` | `.exceptions.exceptions` | Raised when vector similarity score is below the confidence threshold or no registered plugin matches the task. |
 | | `PluginForDeleteNotFoundError` | `aifunckit.exceptions.exceptions` | Raised when attempting to delete or unregister a plugin that does not exist in the registry. |
-| | `RoutingModeDoesNotExist` | `aifunckit.exceptions.exceptions` | Raised when an unknown routing mode string is provided (supported modes: `vector`, `text`, `blm`). |
+| | `RoutingModeDoesNotExist` | `aifunckit.exceptions.exceptions` | Raised when an unknown routing mode string is provided (supported modes: `vector`, `text`). |
 | **Security & Guardrails** | `PromptInjectionError` | `aifunckit.exceptions.prompt_exeption` | Raised when suspicious prompt injection patterns or adversarial jailbreaks are detected (via regex or ONNX neural guard). |
 | | `TooLongPromptError` | `aifunckit.exceptions.prompt_exeption` | Raised when the user prompt exceeds the configured `max_prompt_length` limit. |
 | **Pipeline & Runtime** | `InvalidPipelineStateException` | `aifunckit.exceptions.pipeline_exceptions` | Raised during pre-execution state validation if required context keys, plugins, or metadata are missing. |
@@ -190,11 +190,37 @@ All custom exceptions inherit from the base framework exception class `__AIBaseE
 | **Database & Memory** | `DBConnectionError` | `aifunckit.exceptions.db_exceptions` | Raised when connecting to or initializing the SQLite runtime memory database fails. |
 | | `DBArchiveError` | `exceptions.db_exceptions` | Raised when archiving, snapshotting, or persisting memory records encounters a storage fault. |
 
+## 7 Self-Heiling
+Sometimes, model can have some kind of mistakes, and after this it can fill up the memory. And It's solution! • If a cached plan fails, it gets dropped after several failures.
+
 ## Architecture and algorithm of framework
 
 ### Algorithm
-How it works: a short pipeline
-User Prompt ──► Guardrails (Sanitizer) ──► RAG Memory Lookup ──► Decomposition ──► Topology Resolver ──► Pipeline Execution (Sequential / Parallel / Loop / ForEach / Conditional / Timeout).
+```
+User Prompt
+   │
+   ▼
+Circuit Breaker ──► Guardrails (Sanitizer)
+                          │
+                          ▼
+               ┌─── RAG Fast-Path ───┐
+               │ (similarity >= 0.92)│
+          [First level]         [Second level]
+               │                     │
+               │                     ▼
+               │         LLM Prompt Decomposition
+               │                     │
+               └──────────┬──────────┘
+                          ▼
+         Composite Recursive Pipeline Execution
+    (Sequential / Parallel / Conditional / Loop / ForEach / Timeout)
+      ├── 1. Semantic Plugin Routing (FastEmbed + NumPy)
+      ├── 2. Typed Argument Extraction (LLM + Pydantic)
+      └── 3. Safe Action Execution (with State Snapshot & Rollback)
+                          │
+                          ▼
+             Self-Healing RAG Memory Update
+```
 
 #### Description
 - User Prompt: the prompt you enter, which will serve as the material for the work.
@@ -202,7 +228,8 @@ User Prompt ──► Guardrails (Sanitizer) ──► RAG Memory Lookup ──�
     - regex patterns. It's base protection. If you need, you can check it [here](aifunckit/_internal/orchestrator/services/sanitizer.py#L16-L24)
     - LLM sanitizer. Here I use an LLM to protect from other. If you need it, you should include it in parameters in the AIEngine `guard_threshold`, `guard_tokenizer_path`, `guard_model_path`. More about arguments is [here](README.md#L172-L175).
 - [RAG Memory Lookup](aifunckit/_internal/memory/rag.py): it's memory of model. Here is downloaded all data from decomposition and will use model for work. It can help model work with your prompt and task. Data from here is using on [prompt decomposition](README.md#L206) and [extracting arguments](README.md#L210).
-- [Decomposition](aifunckit/_internal/orchestrator/services/): it's the most important part of pipeline. Here prompt is being processed this stage divide into several substages:
+- [RAG Fast-Path](aifunckit/_internal/orchestrator/orchestrator_services/fast_path_step.py): it's the fastest way to select function and first level of architecture. It uses semantic calling to select method. 
+- [Decomposition](aifunckit/_internal/orchestrator/services/): it's second level of architecure. Here prompt is being processed this stage divide into several substages:
     - [prompt decomposition](aifunckit/_internal/orchestrator/services/prompt_decomposition.py). Here prompt is divided by tasks.
     - [plugin routing](aifunckit/_internal/orchestrator/services/plugin_routing.py). Here system is selected method or function for executing. It select callable object and push to the next substage. It can do it by 2 methods:
         - Vector routing (by default). It use NumPy matrix for select and encoded by fastembed.
@@ -218,7 +245,9 @@ User Prompt ──► Guardrails (Sanitizer) ──► RAG Memory Lookup ──�
     - [Schedule](aifunckit/_internal/orchestrator/pipelines/schedule.py)
 - [Pipeline Execution](aifunckit/_internal/orchestrator/pipelines/import_strategies/): Here pipeline is executed methods. It have the same variants of executing as topology resolver.
 
+
 ### Architecture of project
+```
 AIFuncKit/
 ├── pyproject.toml                  # Package configuration, dependencies, and Hatchling build settings
 ├── pytest.ini                      # Pytest async configuration
@@ -238,6 +267,7 @@ AIFuncKit/
 │       ├── model_provide/      # LLM provider adapters (Ollama, Gemini, Anthropic, OpenAI, HF, llama.cpp)
 │       └── schemas/            # Pydantic data & context models
 └── tests/                          # Unit & integration test suite
+```
 
 ## License
 This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENSE) file for details. 
