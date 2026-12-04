@@ -5,7 +5,7 @@ from abc import ABC
 from typing import Any, Callable, Optional
 
 from aifunckit._internal.log_config import logger
-
+from aifunckit._internal.schemas.domain_schemas import ActionMetadata
 
 class BasePlugin(ABC):
     """Base class for all runtime plugins that expose action methods."""
@@ -17,9 +17,9 @@ class BasePlugin(ABC):
         """Create an empty live-context dictionary for dynamic plugin state."""
         self.live_context: dict[str, Any] = {}
 
-    def get_methods(self) -> list[dict[str, Any]]:
+    def get_methods(self) -> list[ActionMetadata]:
         """Collect all decorated action methods and their metadata for registration."""
-        methods_list: list[dict[str, Any]] = []
+        methods_list: list[ActionMetadata] = []
 
         for attr_name in dir(self):
             if attr_name.startswith("_"):
@@ -41,12 +41,12 @@ class BasePlugin(ABC):
                         args_types[param_name] = "str"
 
                 methods_list.append(
-                    {
-                        "name": attr,
-                        "action_name": attr_name,
-                        "description": attr._desc,
-                        "args": args_types,
-                    }
+                    ActionMetadata(
+                        name= attr,
+                        action_name= attr_name,
+                        description= attr._desc,
+                        args= args_types,
+                    )
                 )
 
         logger.info(

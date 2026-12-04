@@ -12,7 +12,6 @@ except ImportError:
 from aifunckit.exceptions.prompt_exeption import PromptInjectionError, TooLongPromptError
 from aifunckit._internal.log_config import logger
 
-
 class PromptSanitizer:
     DEFAULT_PATTERNS = [
         r"ignore\s+(all\s+)?(previous|prior)\s+instructions",

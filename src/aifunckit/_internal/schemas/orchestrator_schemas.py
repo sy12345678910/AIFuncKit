@@ -1,5 +1,6 @@
 from typing import List, Dict, Any, Optional
 from pydantic import BaseModel, ConfigDict
+from aifunckit._internal.schemas.domain_schemas import ActionMetadata
 
 class LLMConfig(BaseModel):
     provider: str = "ollama"
@@ -9,7 +10,7 @@ class LLMConfig(BaseModel):
 class MetadataForLLM(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
-    cached_metadata: List[dict[str, Any]]
+    cached_metadata: List[ActionMetadata]
     context_block: Any = ""
     
 class PipelineNode(BaseModel):

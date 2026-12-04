@@ -6,8 +6,7 @@ from typing import Any, Dict, List, Optional
 from aifunckit._internal.engine.plugin_register import PluginRegisterClass
 from aifunckit._internal.log_config import logger
 from aifunckit._internal.orchestrator.pipeline import MasterOrchestrationEngine
-from aifunckit._internal.orchestrator.pipelines.schedule import SchedulerService
-
+from aifunckit._internal.schemas.domain_schemas import ExecutionPayload
 
 class RuntimeManager:
     """Manage engine lifecycle, execution, scheduling, and emergency braking."""
@@ -15,11 +14,11 @@ class RuntimeManager:
     def __init__(
         self,
         orchestrator: MasterOrchestrationEngine,
-        scheduler: SchedulerService,
+        # scheduler: SchedulerService,
         plugin_register: PluginRegisterClass,
     ) -> None:
         self.orchestrator = orchestrator
-        self.scheduler = scheduler
+        # self.scheduler = scheduler
         self.plugin_register = plugin_register
 
     async def initialize(self) -> None:
@@ -34,26 +33,26 @@ class RuntimeManager:
             logger.error("Failed to initialize AIEngine runtime: %s", exc, exc_info=True)
             raise
 
-    async def run_engine(self, user_prompt: str) -> List[Dict[str, Any]]:
+    async def run_engine(self, user_prompt: str) -> List[ExecutionPayload]:
         """Execute the pipeline for a prompt and return the action results."""
         self.orchestrator.breaker_circus.check_status()
         logger.info("Engine run started for prompt: %s", user_prompt)
         current_context: dict[str, Any] = self.plugin_register.get_current_global_context()
 
         try:
-            data_for_execute: list[dict[str, Any]] = await self.orchestrator.run_pipeline(
+            data_for_execute: list[ExecutionPayload] = await self.orchestrator.run_pipeline(
                 user_prompt, current_context
             )
         except Exception as exc:
             logger.error("Orchestrator pipeline failed completely: %s", exc, exc_info=True)
             return []
 
-        results: List[Dict[str, Any]] = []
+        results: List[ExecutionPayload] = []
 
         for data in data_for_execute:
-            target_func: Any = data.get("method")
-            args: dict[str, Any] = data.get("args", {})
-            action_name: Optional[str] = data.get("action_name")
+            target_func: Any = data.method
+            args: dict[str, Any] = data.args
+            action_name: Optional[str] = data.action_name
 
             if isinstance(target_func, str):
                 target_func = self.plugin_register.actions.get(target_func)
@@ -66,14 +65,23 @@ class RuntimeManager:
                 continue
 
             try:
-                if "result" in data:
-                    result = data["result"]
+                if data.has_result:
+                    result = data.result
                 elif inspect.iscoroutinefunction(target_func):
                     result = await target_func(**args)
                 else:
                     result = target_func(**args)
 
-                results.append({"action": action_name, "result": result})
+                results.append(
+                    ExecutionPayload(
+                        method=target_func,
+                        action_name=action_name or "",
+                        plugin_name=data.plugin_name,
+                        args=args,
+                        result=result,
+                        has_result=True,
+                    )
+                )
                 logger.info("Action '%s' completed successfully", action_name)
             except Exception as exc:
                 logger.error(
@@ -87,33 +95,31 @@ class RuntimeManager:
         logger.info("Engine run finished with %s result(s)", len(results))
         return results
 
-    def schedule_task(
-        self,
-        prompt: str,
-        interval_seconds: float,
-        task_id: Optional[str] = None,
-    ) -> str:
-        """Register a recurring task that calls run_engine(prompt) every interval_seconds."""
-        return self.scheduler.schedule(
-            prompt=prompt,
-            interval_seconds=interval_seconds,
-            run_callback=self.run_engine,
-            task_id=task_id,
-        )
+    # def schedule_task(
+    #     self,
+    #     prompt: str,
+    #     interval_seconds: float,
+    #     task_id: Optional[str] = None,
+    # ) -> str:
+    #     """Register a recurring task that calls run_engine(prompt) every interval_seconds."""
+    #     return self.scheduler.schedule(
+    #         prompt=prompt,
+    #         interval_seconds=interval_seconds,
+    #         run_callback=self.run_engine,
+    #         task_id=task_id,
+    #     )
 
-    def unschedule_task(self, task_id: str) -> None:
-        """Stop and remove a scheduled task by its ID."""
-        self.scheduler.stop(task_id)
+    # def unschedule_task(self, task_id: str) -> None:
+    #     """Stop and remove a scheduled task by its ID."""
+    #     self.scheduler.stop(task_id)
 
-    def list_scheduled_tasks(self) -> List[Dict[str, Any]]:
-        """Return info snapshots for all currently running scheduled tasks."""
-        return self.scheduler.list_tasks()
+    # def list_scheduled_tasks(self) -> List[Dict[str, Any]]:
+    #     """Return info snapshots for all currently running scheduled tasks."""
+    #     return self.scheduler.list_tasks()
 
     async def delete_engine(self) -> None:
         """Release orchestrator resources and clear all engine state."""
         try:
-            self.scheduler.stop_all()
-
             if hasattr(self.orchestrator.runtime_memory, "search_engine"):
                 se = self.orchestrator.runtime_memory.search_engine
                 for k in getattr(se, "_ids", {}):
@@ -145,7 +151,6 @@ class RuntimeManager:
         """Emergency brake."""
         logger.warning("Emergancy brake %s", reason)
         self.orchestrator.breaker_circus.emergency_halt(reason)
-        self.scheduler.stop_all()
 
     def resume_engine(self) -> None:
         """Resume emergency brake."""

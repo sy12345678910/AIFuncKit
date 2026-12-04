@@ -125,8 +125,8 @@ async def test_prepare_memory_block_handles_missing_and_error(decomposer, make_c
 def test_prepare_capabilities_block_lists_plugins_and_keywords(decomposer):
     meta = MetadataForLLM(
         cached_metadata=[
-            {"plugin_name": "sys", "action_name": "disk", "keywords": ["storage", "gb"]},
-            {"plugin_name": "net", "action_name": "ping", "keywords": []},
+            {"name": "disk", "plugin_name": "sys", "action_name": "disk", "keywords": ["storage", "gb"]},
+            {"name": "ping", "plugin_name": "net", "action_name": "ping", "keywords": []},
         ],
         context_block={},
     )

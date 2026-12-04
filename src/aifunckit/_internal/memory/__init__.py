@@ -4,7 +4,7 @@ from typing import Any, Optional
 
 import numpy as np
 
-from aifunckit._internal.memory.repository import SQLiteRepository
+from aifunckit._internal.memory.repository.repository import SQLiteRepository
 from aifunckit._internal.schemas.memory_schemas import RecordData
 
 

@@ -14,7 +14,6 @@ from aifunckit._internal.schemas.ai_schemas import TaskList
 from aifunckit._internal.schemas.memory_schemas import MemoryRecord
 from aifunckit._internal.schemas.orchestrator_schemas import MetadataForLLM
 
-
 class PromptDecompositionService:
     """Split a user prompt into ordered technical tasks using the planner model."""
 
@@ -78,11 +77,25 @@ class PromptDecompositionService:
         prompt_emb: np.ndarray,
         context: PipelineContext,
     ) -> str:
-        """Fetch a relevant historical decomposition example as a context prompt."""
+        """Fetch a relevant historical decomposition example (0.65 <= score < 0.92) for few-shot context."""
+        memory_example: Optional[MemoryRecord] = None
+        cap_hash = getattr(context, "capabilities_hash", "") or None
         try:
-            memory_example: Optional[MemoryRecord] = await context.memory.search_relevant_example(
-                "decomposition", prompt_emb
-            )
+            if hasattr(context.memory, "search_with_score"):
+                match = await context.memory.search_with_score(
+                    "decomposition",
+                    prompt_emb,
+                    capabilities_hash=cap_hash,
+                    threshold=0.65,
+                )
+                if match is not None:
+                    rec, score = match
+                    if 0.65 <= score < 0.92:
+                        memory_example = rec
+            else:
+                memory_example = await context.memory.search_relevant_example(
+                    "decomposition", prompt_emb
+                )
         except Exception as exc:
             logger.error("RAG lookup for decomposition failed: %s", exc, exc_info=True)
             return ""
@@ -113,11 +126,11 @@ class PromptDecompositionService:
         """Describe the currently available plugin capabilities for the planner model."""
         capabilities: dict[str, list[str]] = {}
         for meta in metadata.cached_metadata:
-            p_name: str = meta.get("plugin_name", "unknown")
+            p_name: str = meta.plugin_name
             if p_name not in capabilities:
                 capabilities[p_name] = []
 
-            keywords: Any = meta.get("keywords", [])
+            keywords: Any = meta.keywords
             kw_str: str = ", ".join(keywords) if isinstance(keywords, list) else str(keywords)
             action_name: str = metadata_action_name(meta)
             capabilities[p_name].append(f"{action_name} (keywords: {kw_str})")
@@ -129,3 +142,4 @@ class PromptDecompositionService:
             capabilities_block += f"- Plugin: {plugin} | Methods: {'; '.join(methods)}\n"
 
         return capabilities_block
+

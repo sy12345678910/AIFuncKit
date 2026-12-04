@@ -13,7 +13,7 @@ from aifunckit._internal.orchestrator.services.break_circus import BreakCircusSe
 from aifunckit._internal.orchestrator.services.plugin_routing import PluginRoutingService
 from aifunckit._internal.schemas.memory_schemas import MemoryRecord, RecordData
 from aifunckit._internal.schemas.pipeline_context import PipelineContext
-
+from aifunckit._internal.schemas.domain_schemas import ActionMetadata, ExecutionPayload
 
 class StepExecuter:
     """Execute individual atomic pipeline task nodes with routing, extraction, and memory persistence."""
@@ -67,14 +67,14 @@ class StepExecuter:
 
     def _update_context_after_execution(
         self,
-        func_data: dict[str, Any],
+        func_data: ExecutionPayload,
         executed: Any,
         context: PipelineContext,
         task: Any,
     ) -> None:
         """Update plugin's live context and result of steps in environment."""
-        plugin_name = func_data.get("plugin_name")
-        target_method = func_data.get("method")
+        plugin_name = func_data.plugin_name
+        target_method = func_data.method
 
         if target_method and hasattr(target_method, "__self__"):
             plugin_inst = getattr(target_method, "__self__", None)
@@ -108,8 +108,8 @@ class StepExecuter:
         self,
         task: Any,
         context: PipelineContext,
-        plugin_meta: Optional[dict[str, Any]] = None,
-    ) -> Optional[tuple[dict[str, Any], dict[str, Any], NDArray[np.float32]]]:
+        plugin_meta: Optional[ActionMetadata] = None,
+    ) -> Optional[tuple[ExecutionPayload, ActionMetadata, NDArray[np.float32]]]:
         """Route, extract arguments, and prepare a single atomic task."""
         task_str: str = str(task)
         try:
@@ -123,16 +123,16 @@ class StepExecuter:
                         exc,
                         exc_info=True,
                     )
-                    plugin_meta = {
-                        "name": task_str,
-                        "execution_type": "parallel",
-                        "type": "general",
-                        "file": "main",
-                    }
+                    plugin_meta = ExecutionPayload(
+                        name= task_str,
+                        execution_type= "parallel",
+                        type= "general",
+                        file= "main",
+                    )
 
-            plugin_name: str = plugin_meta.get("plugin_name", "")
+            plugin_name: str = plugin_meta.plugin_name
             plugin_context: dict[str, Any] = self._build_extraction_context(context, plugin_name)
-            expected_schema: dict[str, Any] = plugin_meta.get("args", {})
+            expected_schema: ExecutionPayload = plugin_meta.args
 
             task_emb: NDArray[np.float32] = await maybe_await(
                 context.embedding._encode_text(task_str)
@@ -152,7 +152,7 @@ class StepExecuter:
                 context.llm_config,
                 memory_example,
             )
-            func_data: dict[str, Any] = self.execution.build_payload(plugin_meta, needable_args)
+            func_data: ExecutionPayload = self.execution.build_payload(plugin_meta, needable_args)
             return func_data, plugin_context, task_emb
         except Exception as exc:
             logger.error(
@@ -168,12 +168,12 @@ class StepExecuter:
         context: PipelineContext,
         task: Any,
         task_ctx: dict[str, Any],
-        func_data: dict[str, Any],
+        func_data: ExecutionPayload,
         task_emb: NDArray[np.float32],
     ) -> None:
         """Store a successful extraction example in runtime memory."""
         try:
-            clean_args: dict[str, Any] = func_data.get("args") or {}
+            clean_args: dict[str, Any] = func_data.args
             record_data = RecordData(
                 layer="extraction",
                 user_prompt=str(task),

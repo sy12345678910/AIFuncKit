@@ -6,18 +6,18 @@ from typing import Any, Callable, Optional
 from aifunckit._internal.log_config import logger
 from aifunckit.exceptions.exceptions import PluginForDeleteNotFoundError
 from aifunckit.sdk import BasePlugin
-
+from aifunckit._internal.schemas.domain_schemas import ActionMetadata
 
 class PluginRegisterClass:
     """Manage plugin registration, action decorators, live context, and removal."""
 
     def __init__(
         self,
-        cached_metadata: Optional[list[dict[str, Any]]] = None,
+        cached_metadata: Optional[list[ActionMetadata]] = None,
         actions: Optional[dict[str, Callable[..., Any]]] = None,
         plugins: Optional[dict[str, BasePlugin]] = None,
     ) -> None:
-        self.cached_metadata: list[dict[str, Any]] = (
+        self.cached_metadata: list[ActionMetadata] = (
             cached_metadata if cached_metadata is not None else []
         )
         self.actions: dict[str, Callable[..., Any]] = (
@@ -39,7 +39,7 @@ class PluginRegisterClass:
             return
 
         try:
-            methods: list[dict[str, Any]] = obj.get_methods()
+            methods: list[ActionMetadata] = obj.get_methods()
         except Exception as exc:
             logger.error(
                 "Failed to collect methods from plugin '%s': %s",
@@ -50,12 +50,12 @@ class PluginRegisterClass:
             raise
 
         for method in methods:
-            method["plugin_name"] = plugin_name
-            stored: Any = method["name"]
-            action_name: Optional[str] = method.get("action_name")
+            method.plugin_name = plugin_name
+            stored: Any = method.name
+            action_name: Optional[str] = method.plugin_name
             if not action_name:
                 action_name = stored.__name__ if callable(stored) else str(stored)
-                method["action_name"] = action_name
+                method.action_name = action_name
             self.actions[action_name] = stored
 
         self.cached_metadata.extend(methods)
@@ -87,12 +87,12 @@ class PluginRegisterClass:
                 )
                 args_types[param_name] = getattr(p_type, "__name__", str(p_type))
 
-            metadata: dict[str, Any] = {
-                "name": func,
-                "action_name": action_name,
-                "description": description,
-                "args": args_types,
-            }
+            metadata= ActionMetadata(
+                name= func,
+                action_name= action_name,
+                description= description,
+                args= args_types,
+            )
             self.cached_metadata.append(metadata)
             self.actions[action_name] = func
             logger.info("Registered action '%s'", action_name)
@@ -137,7 +137,7 @@ class PluginRegisterClass:
     def _remove_plugin_from_metadata(self, plugin_name: str) -> None:
         """Delete all metadata entries associated with a plugin name in-place."""
         self.cached_metadata[:] = [
-            meta for meta in self.cached_metadata if meta.get("plugin_name") != plugin_name
+            meta for meta in self.cached_metadata if meta.plugin_name != plugin_name
         ]
 
         for action_name, func in list(self.actions.items()):

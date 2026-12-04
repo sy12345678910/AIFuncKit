@@ -14,7 +14,7 @@ from aifunckit._internal.orchestrator.services.argument_extraction import Argume
 from aifunckit._internal.orchestrator.services.break_circus import BreakCircusService
 from aifunckit._internal.orchestrator.services.plugin_routing import PluginRoutingService
 from aifunckit._internal.schemas.pipeline_context import PipelineContext
-
+from aifunckit._internal.schemas.domain_schemas import ActionMetadata, ExecutionPayload
 
 class BasePipeline(ABC):
     """Facade pipeline topology delegating step execution, node solving, and validation."""
@@ -34,7 +34,7 @@ class BasePipeline(ABC):
         self.extraction = extraction or ArgumentExtractionService()
         self.execution = execution or ActionExecutionService()
         self.strategy: Any = None
-        self._circuit_breaker = (
+        self.circuit_breaker = (
             circuit_breaker or circus_breaker or breaker_circus or BreakCircusService()
         )
         self.node_solver = NodeSolver()
@@ -43,34 +43,8 @@ class BasePipeline(ABC):
             routing=self.routing,
             extraction=self.extraction,
             execution=self.execution,
-            circuit_breaker=self._circuit_breaker,
+            circuit_breaker=self.circuit_breaker,
         )
-
-    @property
-    def circuit_breaker(self) -> BreakCircusService:
-        return self._circuit_breaker
-
-    @circuit_breaker.setter
-    def circuit_breaker(self, value: BreakCircusService) -> None:
-        self._circuit_breaker = value
-        if hasattr(self, "step_executer"):
-            self.step_executer.circuit_breaker = value
-
-    @property
-    def circus_breaker(self) -> BreakCircusService:
-        return self._circuit_breaker
-
-    @circus_breaker.setter
-    def circus_breaker(self, value: BreakCircusService) -> None:
-        self.circuit_breaker = value
-
-    @property
-    def breaker_circus(self) -> BreakCircusService:
-        return self._circuit_breaker
-
-    @breaker_circus.setter
-    def breaker_circus(self, value: BreakCircusService) -> None:
-        self.circuit_breaker = value
 
     @abstractmethod
     async def execute(self, context: PipelineContext) -> None:
@@ -80,15 +54,15 @@ class BasePipeline(ABC):
         self,
         task: Any,
         context: PipelineContext,
-        plugin_meta: Optional[dict[str, Any]] = None,
-    ) -> Optional[dict[str, Any]]:
+        plugin_meta: Optional[ActionMetadata] = None,
+    ) -> Optional[ExecutionPayload]:
         return await self.step_executer._execute_task_node(
             task, context, plugin_meta=plugin_meta
         )
 
     def _update_context_after_execution(
         self,
-        func_data: dict[str, Any],
+        func_data: ExecutionPayload,
         executed: Any,
         context: PipelineContext,
         task: Any,
@@ -101,15 +75,15 @@ class BasePipeline(ABC):
         self,
         context: PipelineContext,
         plugin_name: str,
-    ) -> dict[str, Any]:
+    ) -> ExecutionPayload:
         return self.step_executer._build_extraction_context(context, plugin_name)
 
     async def process_task(
         self,
         task: Any,
         context: PipelineContext,
-        plugin_meta: Optional[dict[str, Any]] = None,
-    ) -> Optional[tuple[dict[str, Any], dict[str, Any], NDArray[np.float32]]]:
+        plugin_meta: Optional[ActionMetadata] = None,
+    ) -> Optional[tuple[ExecutionPayload, ActionMetadata, NDArray[np.float32]]]:
         return await self.step_executer.process_task(
             task, context, plugin_meta=plugin_meta
         )
@@ -119,7 +93,7 @@ class BasePipeline(ABC):
         context: PipelineContext,
         task: Any,
         task_ctx: dict[str, Any],
-        func_data: dict[str, Any],
+        func_data: ExecutionPayload,
         task_emb: NDArray[np.float32],
     ) -> None:
         await self.step_executer.persist_extraction(
@@ -147,11 +121,3 @@ class BasePipeline(ABC):
         context: Optional[PipelineContext] = None,
     ) -> None:
         self.validation_manager._pre_validation(tasks=tasks, context=context)
-
-
-__all__ = [
-    "BasePipeline",
-    "NodeSolver",
-    "PipelineValidationManager",
-    "StepExecuter",
-]
