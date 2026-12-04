@@ -34,7 +34,7 @@ from aifunckit._internal.orchestrator.pipelines.for_each_loop import ForEachLoop
 # ---------------------------------------------------------------------------
 
 def resolve(tasks):
-    return TopologyResolver.resolve(tasks)
+    return TopologyResolver().resolve(tasks)
 
 
 # ---------------------------------------------------------------------------
@@ -146,9 +146,9 @@ class _FakeContext:
 
 def test_context_object_is_unwrapped():
     ctx = _FakeContext([{"execution_type": "parallel"}])
-    assert TopologyResolver.resolve(ctx) is ParallelPipeline
+    assert TopologyResolver().resolve(ctx) is ParallelPipeline
 
 
 def test_context_object_empty_gives_sequential():
     ctx = _FakeContext([])
-    assert TopologyResolver.resolve(ctx) is SequentialPipeline
+    assert TopologyResolver().resolve(ctx) is SequentialPipeline

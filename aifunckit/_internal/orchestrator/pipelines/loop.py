@@ -6,6 +6,7 @@ from aifunckit._internal.log_config import logger
 from aifunckit._internal.schemas.pipeline_context import PipelineContext
 from aifunckit._internal.orchestrator.pipelines.base import BasePipeline
 from aifunckit._internal.orchestrator.pipelines.import_strategies.loop import LoopExecutionStrategy
+from aifunckit._internal.orchestrator.pipelines.sequential import SequentialPipeline
 
 
 class LoopPipeline(BasePipeline):
@@ -24,8 +25,6 @@ class LoopPipeline(BasePipeline):
         await self.strategy.execute(context, nodes)
 
     async def execute_for_node(self, node: Any, context: PipelineContext) -> None:
-        from aifunckit._internal.orchestrator.pipelines.sequential import SequentialPipeline
-
         loop_node = node if isinstance(node, dict) else {"task": str(node), "iterations": 1}
         body = loop_node.get("body") or loop_node.get("tasks") or [loop_node.get("task")]
         iterations = int(loop_node.get("iterations") or loop_node.get("repetitions") or 1)

@@ -24,8 +24,6 @@ class ForEachLoopPipeline(BasePipeline):
         await self.strategy.execute(context, nodes)
 
     async def execute_for_node(self, node: Any, context: PipelineContext) -> None:
-        from aifunckit._internal.orchestrator.pipelines.sequential import SequentialPipeline
-
         node_dict = node if isinstance(node, dict) else {"task": str(node), "items": []}
         raw_items = (
             node_dict.get("items")
@@ -87,12 +85,7 @@ class ForEachLoopPipeline(BasePipeline):
                         iter_tasks.append(t)
 
                 context.decomposed_tasks = iter_tasks
-                await SequentialPipeline(
-                    routing=self.routing,
-                    extraction=self.extraction,
-                    execution=self.execution,
-                    circuit_breaker=self.circuit_breaker,
-                ).execute(context)
+                await self.execute_nodes(iter_tasks, context)
         except Exception as exc:
             logger.error("ForEachLoopPipeline failed: %s", exc, exc_info=True)
             raise

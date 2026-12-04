@@ -23,7 +23,7 @@ from aifunckit._internal.orchestrator.orchestrator_services import (
     SanitizePromptStep,
 )
 from aifunckit._internal.orchestrator.services.break_circus import BreakCircusService
-from aifunckit._internal.orchestrator.topology_resolver import TopologyResolver
+from aifunckit._internal.orchestrator.topology_resolver import topology_resolver
 from aifunckit._internal.schemas.orchestrator_schemas import LLMConfig, MetadataForLLM, ParamsForExecution, PromptConfig
 
 class MasterOrchestrationEngine:
@@ -63,7 +63,7 @@ class MasterOrchestrationEngine:
         self.routing = PluginRoutingService(routing_model=routing_model)
         self.extraction = ArgumentExtractionService()
         self.execution = ActionExecutionService()
-        self.topology_resolver = TopologyResolver()
+        self.topology_resolver = topology_resolver
         self.prompt_injection_protection = prompt_injection_protection
         self.max_prompt_length = max_prompt_length
         self.sanitizer = PromptSanitizer(

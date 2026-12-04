@@ -62,8 +62,9 @@ class VectorSearchEngine:
         capabilities_hash: Optional[str] = None,
     ) -> Optional[tuple[int, float]]:
         try:
+            index = self._get_layer(layer)
             return match(
-                index=self._get_layer(layer),
+                state=index.state,
                 query_raw_vector=query_raw_vector,
                 threshold=threshold,
                 capabilities_hash=capabilities_hash,
