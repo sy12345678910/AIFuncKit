@@ -52,6 +52,18 @@ class FakeRAGMemory:
     async def search(self, *args, **kwargs):
         return None
 
+    async def search_with_score(self, *args, **kwargs):
+        return None
+
+    async def search_relevant_example(self, *args, **kwargs):
+        return None
+
+    async def increment_hit(self, *args, **kwargs):
+        pass
+
+    async def penalize_record(self, *args, **kwargs):
+        pass
+
 
 # ---------------------------------------------------------------------------
 # Shared pytest-asyncio mode

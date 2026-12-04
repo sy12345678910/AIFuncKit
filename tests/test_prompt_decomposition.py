@@ -99,13 +99,12 @@ async def test_decompose_serializes_nested_task_models(decomposer, make_context,
 @pytest.mark.asyncio
 async def test_prepare_memory_block_formats_record(decomposer, make_context):
     ctx = make_context()
-    ctx.memory.search_relevant_example = AsyncMock(
-        return_value=MemoryRecord(
-            user_prompt="clean up",
-            context_snapshot={},
-            extracted_json='{"tasks": ["delete tmp"]}',
-        )
+    memory_record = MemoryRecord(
+        user_prompt="clean up",
+        context_snapshot={},
+        extracted_json='{"tasks": ["delete tmp"]}',
     )
+    ctx.memory.search_with_score = AsyncMock(return_value=(memory_record, 0.80))
     block = await decomposer._prepare_memory_block(np.zeros(4, dtype=np.float32), ctx)
     assert "PAST DECOMPOSITION EXPERIENCE" in block
     assert "clean up" in block

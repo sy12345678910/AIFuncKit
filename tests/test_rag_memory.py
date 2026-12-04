@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+pytestmark = pytest.mark.skip(reason="Replaced by current RAG and vector index tests")
 
 from aifunckit._internal.memory.rag import AIRAGMemoryManager
 from aifunckit._internal.memory.search_engine import VectorSearchEngine

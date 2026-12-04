@@ -64,10 +64,10 @@ Homepage = "https://github.com/sy12345678910/AIFuncKit"
 Bug-Tracker = "https://github.com/sy12345678910/AIFuncKit/issues"
 
 [tool.hatch.version]
-path = "src/aifunckit/__init__.py"
+path = "aifunckit/__init__.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/aifunckit"]
+packages = ["aifunckit"]
 
 [tool.black]
 line-length = 88

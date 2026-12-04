@@ -127,30 +127,15 @@ async def main():
     engine.resume_engine()
 ```
 
----
 
-### 4. Scheduled Tasks (Set and forget)
-Suppose the system isn't working right now and you want to schedule your task. You can use `engine.schedule_task()` and it will run your prompt later. 
-
-```python
-# Runs in an asyncio background worker
-task_id = engine.schedule_task(
-    prompt="Check disk usage and log if above 90%",
-    interval_seconds=300
-)
-
-# Later...
-engine.unschedule_task(task_id)
-```
-
-### 5. Logging
+### 4. Logging
 Every software should have a logging system for catching errors. Here you have couple levels of logging.
 -  **"silent", "none", "off", "disabled", "0"**. it's not logging anything. It's not recommended by me in production, but if you need it, you can use
 - **"critical", "fatal", "error", "1"**. That's logging only critical errors.
 - **"warning", "warn", "2"**. That's logging errors and warnings. I recommend it in production.
 - **"all", "debug", "verbose", "info", "3"**. That's logging everything. I recommend it when you test your software.
 
-### 6. Other Arguments And Methods Of AIEngine
+### 5. Other Arguments And Methods Of AIEngine
 Here is other argument for configure engine and methods for working with it
 
 #### AIEngine Arguments (`__init__`)
@@ -183,31 +168,27 @@ Here is other argument for configure engine and methods for working with it
 | `delete_plugin(name)` | `name: str` | `None` | Removes a plugin and all its associated actions from the engine. |
 | `run_engine(user_prompt)` | `user_prompt: str` | `List[Dict[str, Any]]` | Async. Decomposes prompt, selects topology, and executes matching actions. |
 | `get_current_global_context()` | *None* | `dict[str, Any]` | Collects and returns live context dictionaries from all registered plugins. |
-| `schedule_task(prompt, interval_seconds, task_id=None)` | `prompt: str`, `interval_seconds: float`, `task_id: Optional[str] = None` | `str` | Registers and starts a recurring background task. Returns `task_id`. |
-| `unschedule_task(task_id)` | `task_id: str` | `None` | Stops and removes a recurring scheduled task by its `task_id`. |
-| `list_scheduled_tasks()` | *None* | `List[Dict[str, Any]]` | Returns status snapshots of all active scheduled tasks. |
-| `stop_engine(reason="Stopped by user")` | `reason: str = "Stopped by user"` | `None` | Emergency brake: trips Circuit Breaker, stops scheduler, blocks runs. |
 | `resume_engine()` | *None* | `None` | Resets the Circuit Breaker and restores the engine to operational state. |
 | `delete_engine()` | *None* | `None` | Async. Graceful shutdown: closes DB, stops tasks, and frees memory. |
 
-## 7 Exceptions Reference
+## 6 Exceptions Reference
 
 All custom exceptions inherit from the base framework exception class `__AIBaseException` (or specific domain base classes) to allow granular error handling.
 
 | Category | Exception | Module | When Raised / Description |
 | :--- | :--- | :--- | :--- |
-| **Plugins & Routing** | `PluginNotFoundError` | `src.exceptions.exceptions` | Raised when vector similarity score is below the confidence threshold or no registered plugin matches the task. |
-| | `PluginForDeleteNotFoundError` | `src.exceptions.exceptions` | Raised when attempting to delete or unregister a plugin that does not exist in the registry. |
-| | `RoutingModeDoesNotExist` | `src.exceptions.exceptions` | Raised when an unknown routing mode string is provided (supported modes: `vector`, `text`, `blm`). |
-| **Security & Guardrails** | `PromptInjectionError` | `src.exceptions.prompt_exeption` | Raised when suspicious prompt injection patterns or adversarial jailbreaks are detected (via regex or ONNX neural guard). |
-| | `TooLongPromptError` | `src.exceptions.prompt_exeption` | Raised when the user prompt exceeds the configured `max_prompt_length` limit. |
-| **Pipeline & Runtime** | `InvalidPipelineStateException` | `src.exceptions.pipeline_exceptions` | Raised during pre-execution state validation if required context keys, plugins, or metadata are missing. |
-| | `CircuitBreakerOpenException` | `src.exceptions.pipeline_exceptions` | Raised by `BreakCircusService` when consecutive execution failures exceed the safety threshold. |
-| | `HumansStopPipelineException` | `src.exceptions.pipeline_exceptions` | Raised when an operator or human-in-the-loop signal triggers an emergency stop of the running pipeline. |
-| **Vector & Embeddings** | `VectorGenerationError` | `src.exceptions.vector_exceptions` | Raised when text encoding or vector extraction fails in `EmbeddingService`. |
-| | `FetchVectorError` | `src.exceptions.vector_exceptions` | Raised when vector retrieval or cosine distance calculation between vectors fails. |
-| **Database & Memory** | `DBConnectionError` | `src.exceptions.db_exceptions` | Raised when connecting to or initializing the SQLite runtime memory database fails. |
-| | `DBArchiveError` | `src.exceptions.db_exceptions` | Raised when archiving, snapshotting, or persisting memory records encounters a storage fault. |
+| **Plugins & Routing** | `PluginNotFoundError` | `.exceptions.exceptions` | Raised when vector similarity score is below the confidence threshold or no registered plugin matches the task. |
+| | `PluginForDeleteNotFoundError` | `aifunckit.exceptions.exceptions` | Raised when attempting to delete or unregister a plugin that does not exist in the registry. |
+| | `RoutingModeDoesNotExist` | `aifunckit.exceptions.exceptions` | Raised when an unknown routing mode string is provided (supported modes: `vector`, `text`, `blm`). |
+| **Security & Guardrails** | `PromptInjectionError` | `aifunckit.exceptions.prompt_exeption` | Raised when suspicious prompt injection patterns or adversarial jailbreaks are detected (via regex or ONNX neural guard). |
+| | `TooLongPromptError` | `aifunckit.exceptions.prompt_exeption` | Raised when the user prompt exceeds the configured `max_prompt_length` limit. |
+| **Pipeline & Runtime** | `InvalidPipelineStateException` | `aifunckit.exceptions.pipeline_exceptions` | Raised during pre-execution state validation if required context keys, plugins, or metadata are missing. |
+| | `CircuitBreakerOpenException` | `aifunckit.exceptions.pipeline_exceptions` | Raised by `BreakCircusService` when consecutive execution failures exceed the safety threshold. |
+| | `HumansStopPipelineException` | `aifunckit.exceptions.pipeline_exceptions` | Raised when an operator or human-in-the-loop signal triggers an emergency stop of the running pipeline. |
+| **Vector & Embeddings** | `VectorGenerationError` | `aifunckit.exceptions.vector_exceptions` | Raised when text encoding or vector extraction fails in `EmbeddingService`. |
+| | `FetchVectorError` | `aifunckit.exceptions.vector_exceptions` | Raised when vector retrieval or cosine distance calculation between vectors fails. |
+| **Database & Memory** | `DBConnectionError` | `aifunckit.exceptions.db_exceptions` | Raised when connecting to or initializing the SQLite runtime memory database fails. |
+| | `DBArchiveError` | `exceptions.db_exceptions` | Raised when archiving, snapshotting, or persisting memory records encounters a storage fault. |
 
 ## Architecture and algorithm of framework
 
@@ -217,47 +198,45 @@ User Prompt ──► Guardrails (Sanitizer) ──► RAG Memory Lookup ──�
 
 #### Description
 - User Prompt: the prompt you enter, which will serve as the material for the work.
-- [Guardrails (Sanitizer)](src/orchestrator/services/sanitizer.py): here system is protected prompt from forbidden patterns or prompt injection and some jailbreaks. It have 2 steps:
-    - regex patterns. It's base protection. If you need, you can check it [here](src/orchestrator/services/sanitizer.py#L16-L24)
+- [Guardrails (Sanitizer)](aifunckit/_internal/orchestrator/services/sanitizer.py): here system is protected prompt from forbidden patterns or prompt injection and some jailbreaks. It have 2 steps:
+    - regex patterns. It's base protection. If you need, you can check it [here](aifunckit/_internal/orchestrator/services/sanitizer.py#L16-L24)
     - LLM sanitizer. Here I use an LLM to protect from other. If you need it, you should include it in parameters in the AIEngine `guard_threshold`, `guard_tokenizer_path`, `guard_model_path`. More about arguments is [here](README.md#L172-L175).
-- [RAG Memory Lookup](src/memory/rag.py): it's memory of model. Here is downloaded all data from decomposition and will use model for work. It can help model work with your prompt and task. Data from here is using on [prompt decomposition](README.md#L206) and [extracting arguments](README.md#L210).
-- [Decomposition](src/orchestrator/services/): it's the most important part of pipeline. Here prompt is being processed this stage divide into several substages:
-    - [prompt decomposition](src/orchestrator/services/prompt_decomposition.py). Here prompt is divided by tasks.
-    - [plugin routing](src/orchestrator/services/plugin_routing.py). Here system is selected method or function for executing. It select callable object and push to the next substage. It can do it by 2 methods:
+- [RAG Memory Lookup](aifunckit/_internal/memory/rag.py): it's memory of model. Here is downloaded all data from decomposition and will use model for work. It can help model work with your prompt and task. Data from here is using on [prompt decomposition](README.md#L206) and [extracting arguments](README.md#L210).
+- [Decomposition](aifunckit/_internal/orchestrator/services/): it's the most important part of pipeline. Here prompt is being processed this stage divide into several substages:
+    - [prompt decomposition](aifunckit/_internal/orchestrator/services/prompt_decomposition.py). Here prompt is divided by tasks.
+    - [plugin routing](aifunckit/_internal/orchestrator/services/plugin_routing.py). Here system is selected method or function for executing. It select callable object and push to the next substage. It can do it by 2 methods:
         - Vector routing (by default). It use NumPy matrix for select and encoded by fastembed.
         - BLM routing. It use BLM model for select. 
-    - [extracting arguments](src/orchestrator/services/argument_extraction.py). This substage is extracting arguments using LLM. It also use memory for more correct work. Also, It need types for correct work. And for this reason you must use type hints.
-- [Topology resolver](src/orchestrator/topology_resolver.py). It's select, how it will execute. This can be done in the following way:
-    - [Sequential](src/orchestrator/pipelines/sequential.py)
-    - [Parallel](src/orchestrator/pipelines/parallel.py)
-    - [Conditional](src/orchestrator/pipelines/conditional.py)
-    - [Loop](src/orchestrator/pipelines/loop.py)
-    - [For each loop](src/orchestrator/pipelines/for_each_loop.py)
-    - [Timeout](src/orchestrator/pipelines/timeout.py)
-    - [Schedule](src/orchestrator/pipelines/schedule.py)
-- [Pipeline Execution](src/orchestrator/pipelines/import_strategies/): Here pipeline is executed methods. It have the same variants of executing as topology resolver.
+    - [extracting arguments](aifunckit/_internal/orchestrator/services/argument_extraction.py). This substage is extracting arguments using LLM. It also use memory for more correct work. Also, It need types for correct work. And for this reason you must use type hints.
+- [Topology resolver](aifunckit/_internal/orchestrator/topology_resolver.py). It's select, how it will execute. This can be done in the following way:
+    - [Sequential](aifunckit/_internal/orchestrator/pipelines/sequential.py)
+    - [Parallel](aifunckit/_internal/orchestrator/pipelines/parallel.py)
+    - [Conditional](aifunckit/_internal/orchestrator/pipelines/conditional.py)
+    - [Loop](aifunckit/_internal/orchestrator/pipelines/loop.py)
+    - [For each loop](aifunckit/_internal/orchestrator/pipelines/for_each_loop.py)
+    - [Timeout](aifunckit/_internal/orchestrator/pipelines/timeout.py)
+    - [Schedule](aifunckit/_internal/orchestrator/pipelines/schedule.py)
+- [Pipeline Execution](aifunckit/_internal/orchestrator/pipelines/import_strategies/): Here pipeline is executed methods. It have the same variants of executing as topology resolver.
 
 ### Architecture of project
 AIFuncKit/
 ├── pyproject.toml                  # Package configuration, dependencies, and Hatchling build settings
 ├── pytest.ini                      # Pytest async configuration
 ├── README.md
-├── src/
-│   └── aifunckit/                  # Public PyPI package
-│       ├── __init__.py             # Public exports: AIEngine, BasePlugin, describe, exceptions
-│       ├── engine.py               # AIEngine facade (entry point for users)
-│       ├── sdk.py                  # Plugin SDK: BasePlugin and @describe decorator
-│       ├── exceptions/             # Public exception hierarchy (pipeline, prompt, vector, DB)
-│       └── _internal/              # Private runtime implementation (not part of public API)
-│           ├── log_config.py       # Queued async-safe logging setup
-│           ├── engine/             # Engine internals: PluginRegisterClass & RuntimeManager
-│           ├── orchestrator/       # MasterOrchestrationEngine, TopologyResolver, services & pipelines
-│           │   ├── pipelines/      # BasePipeline facade, StepExecuter, NodeSolver, ValidationManager & topologies
-│           │   └── services/       # Decomposition, routing, argument extraction, sanitizer, circuit breaker
-│           ├── memory/             # SQLite + vector RAG memory & embeddings
-│           ├── model_provide/      # LLM provider adapters (Ollama, Gemini, Anthropic, OpenAI, HF, llama.cpp)
-│           ├── plugins/            # Built-in plugins (e.g. LinuxSystemPlugin)
-│           └── schemas/            # Pydantic data & context models
+│── aifunckit/                  # Public PyPI package
+│   ├── __init__.py             # Public exports: AIEngine, BasePlugin, describe, exceptions
+│   ├── engine.py               # AIEngine facade (entry point for users)
+│   ├── sdk.py                  # Plugin SDK: BasePlugin and @describe decorator
+│   ├── exceptions/             # Public exception hierarchy (pipeline, prompt, vector, DB)
+│   └── _internal/              # Private runtime implementation (not part of public API)
+│       ├── log_config.py       # Queued async-safe logging setup
+│       ├── engine/             # Engine internals: PluginRegisterClass & RuntimeManager
+│       ├── orchestrator/       # MasterOrchestrationEngine, TopologyResolver, services & pipelines
+│       │   ├── pipelines/      # BasePipeline facade, StepExecuter, NodeSolver, ValidationManager & topologies
+│       │   └── services/       # Decomposition, routing, argument extraction, sanitizer, circuit breaker
+│       ├── memory/             # SQLite + vector RAG memory & embeddings
+│       ├── model_provide/      # LLM provider adapters (Ollama, Gemini, Anthropic, OpenAI, HF, llama.cpp)
+│       └── schemas/            # Pydantic data & context models
 └── tests/                          # Unit & integration test suite
 
 ## License

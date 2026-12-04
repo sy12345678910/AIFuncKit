@@ -128,7 +128,7 @@ class PluginRoutingService:
     async def ensure_description_embeddings(self, context: PipelineContext) -> None:
         """Populate missing description embeddings for action metadata records."""
         for meta in context.metadata.cached_metadata:
-            if meta.description is not None:
+            if meta.description_embedding is not None:
                 continue
             description: str = meta.description or metadata_action_name(meta)
             try:

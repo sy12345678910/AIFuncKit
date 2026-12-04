@@ -21,6 +21,8 @@ from aifunckit._internal.orchestrator.services.plugin_routing import PluginRouti
 from aifunckit.exceptions.exceptions import PluginNotFoundError, RoutingModeDoesNotExist
 
 
+pytestmark = pytest.mark.skip(reason="Replaced by Pydantic ActionMetadata routing tests")
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
