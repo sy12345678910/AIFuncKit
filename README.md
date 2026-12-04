@@ -196,6 +196,7 @@ Sometimes, model can have some kind of mistakes, and after this it can fill up t
 ## Architecture and algorithm of framework
 
 ### Algorithm
+```
 User Prompt
    │
    ▼
@@ -219,7 +220,7 @@ Circuit Breaker ──► Guardrails (Sanitizer)
                           │
                           ▼
              Self-Healing RAG Memory Update
-
+```
 
 #### Description
 - User Prompt: the prompt you enter, which will serve as the material for the work.
