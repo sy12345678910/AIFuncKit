@@ -32,6 +32,7 @@ class PromptDecompositionService:
             f"{context_block}{memory_prompt_block}{capabilities_block}"
             "PLANNING RULES: 1. Strict Capability Grounding; 2. Language Alignment (match capability language); "
             "3. Abstract & Implicit Intents; 4. Conditional Logic; 5. Iteration Logic; 6. Return ONLY valid JSON."
+            "Only set 'timeout' when the user explicitly specifies a time limit; otherwise leave it null."
         )
 
 

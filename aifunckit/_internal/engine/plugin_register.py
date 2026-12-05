@@ -70,6 +70,7 @@ class PluginRegisterClass:
         self,
         description: str,
         name: Optional[str] = None,
+        is_acceptable_by_default: bool = True,
     ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         """Decorator that registers a function as an engine action with metadata."""
 
@@ -92,6 +93,7 @@ class PluginRegisterClass:
                 action_name= action_name,
                 description= description,
                 args= args_types,
+                is_acceptable_by_default=is_acceptable_by_default,
             )
             self.cached_metadata.append(metadata)
             self.actions[action_name] = func

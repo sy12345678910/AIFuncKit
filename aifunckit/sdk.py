@@ -46,6 +46,7 @@ class BasePlugin(ABC):
                         action_name= attr_name,
                         description= attr._desc,
                         args= args_types,
+                        is_acceptable_by_default=getattr(attr, "_is_acceptable_by_default", True),
                     )
                 )
 
@@ -71,12 +72,16 @@ class BasePlugin(ABC):
     update_contetx = update_context
 
 
-def description(text: str) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+def description(
+    text: str,
+    is_acceptable_by_default: bool = True,
+) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Attach a natural-language description to a plugin action method."""
 
     def wrapper(func: Callable[..., Any]) -> Callable[..., Any]:
         """Store the description metadata on the decorated function."""
         func._desc = text
+        func._is_acceptable_by_default = is_acceptable_by_default
         return func
 
     return wrapper

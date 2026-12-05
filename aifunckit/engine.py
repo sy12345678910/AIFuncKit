@@ -1,15 +1,16 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from aifunckit._internal.engine.plugin_register import PluginRegisterClass
 from aifunckit._internal.engine.runtime_manager import RuntimeManager
 from aifunckit._internal.schemas.domain_schemas import ActionMetadata
 from aifunckit._internal.log_config import configure_logging, logger
 from aifunckit._internal.orchestrator.pipeline import MasterOrchestrationEngine
-# from aifunckit._internal.orchestrator.pipelines.schedule import SchedulerService
 from aifunckit.sdk import BasePlugin
+from aifunckit._internal.engine.action_approval import ActionApprovalStrategy
+from aifunckit._internal.events.progress import progress_events, ProgressEvent, ProgressSubscriber
 
 
 class AIEngine:
@@ -19,7 +20,7 @@ class AIEngine:
         self,
         ai_model: str = "gemma4:e4b",
         context_window: int = 4096,
-        db_path: Path | str = Path("aifunckit_runtine"),
+        db_path: Path | str = Path("aifunckit_runtime.db"),
         provider: str = "ollama",
         emb_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
         routing_model: str = "vector",
@@ -32,6 +33,7 @@ class AIEngine:
         guard_model_path: Optional[str] = None,
         guard_tokenizer_path: Optional[str] = None,
         guard_threshold: float = 0.85,
+        approval_callback: Optional[Callable[[str, dict], Awaitable[bool] | bool]] = None,
     ) -> None:
         """Initialize logging, shared metadata, orchestrator, and runtime managers."""
         configure_logging(verbose=verbose, log_to_file=log_to_file, log_level=log_level)
@@ -65,8 +67,9 @@ class AIEngine:
             plugins=self.plugins,
         )
         self.runtime_manager = RuntimeManager(
-            orchestrator=self.orchestrator, 
+            orchestrator=self.orchestrator,
             plugin_register=self.plugin_register,
+            approval_strategy=ActionApprovalStrategy(approval_callback),
         )
         logger.info(
             "AIEngine created (provider=%s, model=%s, routing=%s)",
@@ -87,9 +90,14 @@ class AIEngine:
         self,
         description: str,
         name: Optional[str] = None,
+        is_acceptable_by_default: bool = True,
     ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         """Decorator that registers a function as an engine action with metadata."""
-        return self.plugin_register.action(description=description, name=name)
+        return self.plugin_register.action(
+            description=description,
+            name=name,
+            is_acceptable_by_default=is_acceptable_by_default,
+        )
 
     def get_current_global_context(self) -> dict[str, Any]:
         """Collect the live state from all registered plugins into one context map."""
@@ -98,27 +106,6 @@ class AIEngine:
     async def run_engine(self, user_prompt: str) -> List[Dict[str, Any]]:
         """Execute the pipeline for a prompt and return the action results."""
         return await self.runtime_manager.run_engine(user_prompt)
-
-    # def schedule_task(
-    #     self,
-    #     prompt: str,
-    #     interval_seconds: float,
-    #     task_id: Optional[str] = None,
-    # ) -> str:
-    #     """Register a recurring task that calls run_engine(prompt) every interval_seconds."""
-    #     return self.runtime_manager.schedule_task(
-    #         prompt=prompt,
-    #         interval_seconds=interval_seconds,
-    #         task_id=task_id,
-    #     )
-
-    # def unschedule_task(self, task_id: str) -> None:
-    #     """Stop and remove a scheduled task by its ID."""
-    #     self.runtime_manager.unschedule_task(task_id)
-
-    # def list_scheduled_tasks(self) -> List[Dict[str, Any]]:
-    #     """Return info snapshots for all currently running scheduled tasks."""
-    #     return self.runtime_manager.list_scheduled_tasks()
 
     async def delete_engine(self) -> None:
         """Release orchestrator resources and clear all engine state."""
@@ -135,3 +122,7 @@ class AIEngine:
     def resume_engine(self) -> None:
         """Resume emergency brake."""
         self.runtime_manager.resume_engine()
+
+    def subscribe_to_progress(self, subscriber: ProgressSubscriber):
+        """Subscribe to domain progress events; returns an unsubscribe function."""
+        return progress_events.subscribe(subscriber)

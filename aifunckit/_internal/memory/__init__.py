@@ -25,8 +25,7 @@ class AIRAGMemory:
             "extraction": None,
         }
 
-    @staticmethod
-    def _normalize_vector(vector: Any) -> np.ndarray:
+    def _normalize_vector(self, vector: Any) -> np.ndarray:
         arr = np.asarray(vector, dtype=np.float32).reshape(-1)
         norm = float(np.linalg.norm(arr))
         if norm > 1e-10:

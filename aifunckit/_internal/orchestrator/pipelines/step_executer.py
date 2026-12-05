@@ -6,7 +6,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from aifunckit._internal.log_config import logger
-from aifunckit._internal.orchestrator.general_methods import maybe_await
+from aifunckit._internal.orchestrator.general_methods import maybe_await, extract_task_text
 from aifunckit._internal.orchestrator.services.action_execution import ActionExecutionService
 from aifunckit._internal.orchestrator.services.argument_extraction import ArgumentExtractionService
 from aifunckit._internal.orchestrator.services.break_circus import BreakCircusService
@@ -115,7 +115,8 @@ class StepExecuter:
         try:
             if plugin_meta is None:
                 try:
-                    plugin_meta = await self.routing.route(task_str, context)
+                    task_text = extract_task_text(task)
+                    plugin_meta = await self.routing.route(task_text, context)
                 except Exception as exc:
                     logger.error(
                         "Routing failed for task '%s': %s",

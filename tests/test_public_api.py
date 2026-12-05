@@ -13,6 +13,7 @@ def test_public_top_level_exports():
         "describe",
         "engine",
         "exceptions",
+        "events"
         "sdk",
     }
     assert dir(aifunckit) == sorted(aifunckit.__all__)

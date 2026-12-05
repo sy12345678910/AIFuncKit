@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-__version__ = "0.2.1"
+__version__ = "0.3.1"
 
 from importlib.metadata import PackageNotFoundError, version
 
 try:
     __version__ = version("aifunckit")
 except PackageNotFoundError:
-    __version__ = "0.3.0"
+    __version__ = "0.3.1"
 
 __all__ = [
     "AIEngine",
@@ -17,6 +17,7 @@ __all__ = [
     "exceptions",
     "engine",
     "sdk",
+    "events",
 ]
 
 
@@ -53,4 +54,8 @@ def __getattr__(name: str):
         from . import sdk
 
         return sdk
+    if name == "events":
+        from . import events
+
+        return events
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

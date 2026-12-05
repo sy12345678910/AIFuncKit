@@ -18,6 +18,7 @@ class ActionMetadata(BaseModel):
     plugin_name: Optional[str] = None
     keywords: list[str] = Field(default_factory=list)
     description_embedding: Optional[NDArray[np.float32]] = None
+    is_acceptable_by_default: bool = True
 
     def __getitem__(self, key: str) -> Any:
         return getattr(self, key)
@@ -34,12 +35,13 @@ class ExecutionPayload(BaseModel):
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
-    method: Callable[..., Any] | str
+    method: Optional[Callable[..., Any] | str] = None
     action_name: str
     plugin_name: Optional[str] = None
     args: dict[str, Any] = Field(default_factory=dict)
     result: Any = None
-    has_result: bool = False  
+    has_result: bool = False
+    is_acceptable_by_default: bool = True
 
     def __getitem__(self, key: str) -> Any:
         return getattr(self, key)
