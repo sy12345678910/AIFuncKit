@@ -24,4 +24,10 @@ class HumansStopPipelineException(__BasePipelineException):
     def __init__(self, message: str):
         super().__init__(message)
 
+class ActionApprovalRejectedException(__BasePipelineException):
+    "Raised when an action is not approved for execution."
+
+    def __init__(self, message: str):
+        super().__init__(message)
+
 InvaildPipelineStateException = InvalidPipelineStateException

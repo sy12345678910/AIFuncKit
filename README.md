@@ -58,6 +58,51 @@ if __name__ == "__main__":
 
 ---
 
+### Human approval for actions
+
+Some actions can be executed without a check, but not every action should. With `is_acceptable_by_default=False` AIFuncKit does not execute an action without approval. You can give `approval_callback` to engine. It can be sync or async and framework waits for the result.
+
+```python
+import asyncio
+from aifunckit import AIEngine
+
+async def approval_callback(action_name: str, args: dict) -> bool:
+    print(f"Approve '{action_name}' with arguments {args}?")
+    answer = await asyncio.to_thread(input, "y/n: ")
+    return answer.strip().lower() in ("y", "yes")
+
+engine = AIEngine(approval_callback=approval_callback)
+
+@engine.action(
+    description="Delete temporary files",
+    is_acceptable_by_default=False,
+)
+def delete_temp_files(directory: str) -> str:
+    return f"Temporary files from {directory} are deleted"
+```
+
+If action is not approved and callback is not given, it fails closed — action will not execute.
+
+### Track execution progress
+
+Execution progress can be received as domain events. It is useful for UI, terminals and external application state, and does not require parsing log files.
+
+```python
+from aifunckit.events import ProgressStatus
+
+unsubscribe = engine.subscribe_to_progress(on_progress)
+
+def on_progress(event):
+    print(event.action_name, event.status, event.progress)
+
+    if event.status == ProgressStatus.TIMED_OUT:
+        print("Action reached timeout")
+```
+
+Available statuses: `STARTED`, `RUNNING`, `COMPLETED`, `FAILED`, `TIMED_OUT`, `REJECTED`. Call `unsubscribe()` when subscriber is not needed.
+
+---
+
 ### 2. Building a Plugin (when one function is not enough)
 Probably, if you used it, you would have a situation, when you have a lot of functions, and select every of them is not convenient. And here is the decision: you can use plugins. Plugins is a class, which is inherited from BasePlugin class. Here you must set a field `plugin_name`, code your methods and register it into engine. Also, for convenient, you can use `type` field.
 
@@ -157,19 +202,21 @@ Here is other argument for configure engine and methods for working with it
 | `guard_model_path`  | `str` | `None` | Path to model for sanitizer. |
 | `guard_tokenizer_path` | `str` | `None` | Path to tokenizer of sanitizer model. |
 | `guard_threshold` | `float` | `0.85` | Threshold for sanitizer model. |
+| `approval_callback` | `Callable[[str, dict], Awaitable[bool] \| bool] \| None` | `None` | Optional sync or async callback for action approval. |
 
 #### AIEngine Methods
 
 | Method | Parameters | Returns | Description |
 | :--- | :--- | :--- | :--- |
 | `initialize()` | *None* | `None` | Async. Preloads embedding models and initializes SQLite RAG storage. |
-| `action(description, name=None)` | `description: str`, `name: Optional[str] = None` | `Decorator` | Decorator to register a standalone function as an executable action. |
+| `action(description, name=None, is_acceptable_by_default=True)` | `description: str`, `name: Optional[str] = None`, `is_acceptable_by_default: bool = True` | `Decorator` | Decorator to register a standalone function as an executable action. |
 | `register_plugin(obj)` | `obj: BasePlugin` | `None` | Registers an instance of a plugin and all its decorated action methods. |
 | `delete_plugin(name)` | `name: str` | `None` | Removes a plugin and all its associated actions from the engine. |
 | `run_engine(user_prompt)` | `user_prompt: str` | `List[Dict[str, Any]]` | Async. Decomposes prompt, selects topology, and executes matching actions. |
 | `get_current_global_context()` | *None* | `dict[str, Any]` | Collects and returns live context dictionaries from all registered plugins. |
 | `resume_engine()` | *None* | `None` | Resets the Circuit Breaker and restores the engine to operational state. |
 | `delete_engine()` | *None* | `None` | Async. Graceful shutdown: closes DB, stops tasks, and frees memory. |
+| `subscribe_to_progress(subscriber)` | `subscriber: Callable` | `Callable[[], None]` | Subscribes to runtime progress domain events and returns an unsubscribe function. |
 
 ## 6 Exceptions Reference
 
@@ -242,7 +289,6 @@ Circuit Breaker ──► Guardrails (Sanitizer)
     - [Loop](aifunckit/_internal/orchestrator/pipelines/loop.py)
     - [For each loop](aifunckit/_internal/orchestrator/pipelines/for_each_loop.py)
     - [Timeout](aifunckit/_internal/orchestrator/pipelines/timeout.py)
-    - [Schedule](aifunckit/_internal/orchestrator/pipelines/schedule.py)
 - [Pipeline Execution](aifunckit/_internal/orchestrator/pipelines/import_strategies/): Here pipeline is executed methods. It have the same variants of executing as topology resolver.
 
 
@@ -270,4 +316,4 @@ AIFuncKit/
 ```
 
 ## License
-This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENSE) file for details. 
+This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENSE) file for details.

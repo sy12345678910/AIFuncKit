@@ -33,7 +33,6 @@ class ForEachLoopPipeline(BasePipeline):
         )
         item_var = node_dict.get("item_variable") or "item"
 
-        # Resolve items if they reference a variable in environment_state
         resolved_items: list[Any] = []
         if isinstance(raw_items, str):
             if "." in raw_items:
@@ -51,22 +50,18 @@ class ForEachLoopPipeline(BasePipeline):
         else:
             resolved_items = [raw_items]
 
-        # Extract child tasks to execute
         body = node_dict.get("body") or node_dict.get("tasks")
         if not body:
             single_task = node_dict.get("task")
             body = [single_task] if single_task else []
 
-        original_tasks = context.decomposed_tasks
         original_item_val = context.environment_state.get(item_var)
 
         try:
             for item in resolved_items:
                 logger.debug("ForEach iteration for %s=%r", item_var, item)
-                # Expose the current item in environment state
                 context.environment_state[item_var] = item
 
-                # Substitute '{item}' placeholder in task descriptions if present
                 iter_tasks: list[Any] = []
                 for t in body:
                     if isinstance(t, str):
@@ -84,16 +79,13 @@ class ForEachLoopPipeline(BasePipeline):
                     else:
                         iter_tasks.append(t)
 
-                context.decomposed_tasks = iter_tasks
                 await self.execute_nodes(iter_tasks, context)
         except Exception as exc:
             logger.error("ForEachLoopPipeline failed: %s", exc, exc_info=True)
             raise
         finally:
-            # Restore original state
             if original_item_val is not None:
                 context.environment_state[item_var] = original_item_val
             else:
                 context.environment_state.pop(item_var, None)
 
-            context.decomposed_tasks = original_tasks

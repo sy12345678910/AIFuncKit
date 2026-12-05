@@ -61,3 +61,11 @@ def extract_tasks_from_rag_record(record: Any) -> list[Any]:
         return []
 
     return list(tasks) if isinstance(tasks, list) else []
+
+def extract_task_text(task: Any) -> str:
+    """Return clean human-readable task description from a string, dict, or model."""
+    if isinstance(task, str):
+        return task
+    if isinstance(task, dict):
+        return str(task.get("task") or task.get("description") or task)
+    return str(getattr(task, "task", None) or getattr(task, "description", None) or task)

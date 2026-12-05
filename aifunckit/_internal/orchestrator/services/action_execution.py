@@ -22,6 +22,7 @@ class ActionExecutionService:
             action_name=plugin_meta.action_name,
             plugin_name=plugin_name,
             args=needable_args,
+            is_acceptable_by_default=plugin_meta.is_acceptable_by_default,
         )
         logger.info("Prepared execution payload for action '%s'", func_data.action_name)
         return func_data

@@ -168,13 +168,14 @@ def test_vector_match_returns_none_for_empty_state():
     SimpleNamespace(execution_type="parallel"),
 ])
 def test_node_solver_parallel(node):
-    assert NodeSolver.is_parallel_node(node)
+    assert NodeSolver().is_parallel_node(node)
 
 
 @pytest.mark.parametrize("key", ["condition_variable", "loop_variable", "iterations", "repetitions", "items", "for_each", "collection", "timeout", "timeout_seconds"])
 def test_node_solver_supported_keys(key):
     node = {key: 1}
-    classifiers = [NodeSolver.is_conditional_node, NodeSolver.is_loop_node, NodeSolver.is_for_each_node, NodeSolver.is_timeout_node]
+    solver = NodeSolver()
+    classifiers = [solver.is_conditional_node, solver.is_loop_node, solver.is_for_each_node, solver.is_timeout_node]
     assert any(classifier(node) for classifier in classifiers)
 
 

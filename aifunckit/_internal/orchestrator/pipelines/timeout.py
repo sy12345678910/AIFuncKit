@@ -7,7 +7,8 @@ from aifunckit._internal.log_config import logger
 from aifunckit._internal.schemas.pipeline_context import PipelineContext
 from aifunckit._internal.orchestrator.pipelines.base import BasePipeline
 from aifunckit._internal.orchestrator.pipelines.import_strategies.timeout import TimeoutExecutionStrategy
-
+from aifunckit._internal.schemas.domain_schemas import ExecutionPayload
+from aifunckit._internal.events.progress import progress_events, ProgressEvent, ProgressStatus
 
 class TimeoutPipeline(BasePipeline):
     """Execute a task with a timeout guard and abort if it overruns."""
@@ -34,15 +35,21 @@ class TimeoutPipeline(BasePipeline):
         try:
             await asyncio.wait_for(self._execute_task_node(task, context), timeout=timeout_seconds)
         except asyncio.TimeoutError:
-            logger.warning("Task '%s' timed out after %.2fs", task, timeout_seconds)
-            context.execution_results.append({
-                "action_name": str(task),
-                "plugin_name": "timeout",
-                "method": str(task),
-                "args": {},
-                "result": {"timeout": timeout_seconds, "status": "timed_out"},
-            })
+            logger.info("Task '%s' timed out after %.2fs", task, timeout_seconds)
+            await progress_events.publish(ProgressEvent(
+                action_name=str(task),
+                status=ProgressStatus.TIMED_OUT,
+                progress=1.0,
+                metadata={"timeout_seconds": timeout_seconds},
+            ))
+            context.execution_results.append(ExecutionPayload(
+                action_name=str(task),
+                plugin_name="timeout",
+                method=None,
+                args={},
+                result={"timeout": timeout_seconds, "status": "timed_out"},
+                has_result=True,
+            ))
         except Exception as exc:
             logger.error("TimeoutPipeline failed for task '%s': %s", task, exc, exc_info=True)
             raise
-    

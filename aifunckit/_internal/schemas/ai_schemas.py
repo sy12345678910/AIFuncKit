@@ -44,8 +44,8 @@ class ForEachTask(BaseModel):
 
 class TimeoutTask(BaseModel):
     task: str = Field(description="Pure task with timeout")
-    timeout: float = Field(description="Time of timeout")
-
+    timeout: Optional[float] = Field(default=None, description="Must be null unless the user explicitly mentions seconds or timeout.")
+    
 class TaskList(BaseModel):
     """A validated task list produced by the planner model."""
 

@@ -12,6 +12,7 @@ from aifunckit.exceptions.pipeline_exceptions import (
     HumansStopPipelineException,
     InvalidPipelineStateException,
     InvaildPipelineStateException,
+    ActionApprovalRejectedException,
 )
 from aifunckit.exceptions.prompt_exeption import PromptInjectionError, TooLongPromptError
 from aifunckit.exceptions.vector_exceptions import FetchVectorError, VectorGenerationError
@@ -32,4 +33,5 @@ __all__ = [
     "TooLongPromptError",
     "VectorGenerationError",
     "FetchVectorError",
+    "ActionApprovalRejectedException",
 ]
