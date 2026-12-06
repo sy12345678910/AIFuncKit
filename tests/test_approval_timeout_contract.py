@@ -12,6 +12,11 @@ from aifunckit._internal.schemas.domain_schemas import ActionMetadata, Execution
 from aifunckit.exceptions.pipeline_exceptions import ActionApprovalRejectedException
 from aifunckit.sdk import BasePlugin, describe
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("callback_result", [True, False])
+async def test_sync_approval_callback(callback_result):
+    strategy = ActionApprovalStrategy(lambda name, args: callback_result)
+    assert await strategy.approve("action", {}, False) is callback_result
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("callback_result", [True, False])
@@ -21,7 +26,7 @@ async def test_async_approval_callback(callback_result):
         return callback_result
 
     strategy = ActionApprovalStrategy(callback)
-    assert await strategy.approve("send_alert", {"message": "hi"}, True) is callback_result
+    assert await strategy.approve("send_alert", {"message": "hi"}, False) is callback_result
 
 
 @pytest.mark.asyncio
@@ -32,14 +37,7 @@ async def test_fail_closed_without_callback():
 @pytest.mark.asyncio
 async def test_default_true_without_callback():
     assert await ActionApprovalStrategy().approve("send_alert", {}, True)
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("callback_result", [True, False])
-async def test_sync_approval_callback(callback_result):
-    strategy = ActionApprovalStrategy(lambda name, args: callback_result)
-    assert await strategy.approve("action", {}, True) is callback_result
-
+    
 
 @pytest.mark.parametrize("flag", [True, False])
 def test_action_metadata_approval_flag(flag):

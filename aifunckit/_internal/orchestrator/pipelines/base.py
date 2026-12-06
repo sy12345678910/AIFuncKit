@@ -7,6 +7,7 @@ from typing import Any, Iterable, Optional
 import numpy as np
 from numpy.typing import NDArray
 
+from aifunckit._internal.engine.action_approval import ActionApprovalStrategy
 from aifunckit._internal.orchestrator.pipelines.node_solver import NodeSolver
 from aifunckit._internal.orchestrator.pipelines.step_executer import StepExecuter
 from aifunckit._internal.orchestrator.pipelines.validation_manager import PipelineValidationManager
@@ -31,6 +32,7 @@ class BasePipeline(ABC):
         circuit_breaker: Optional[BreakCircusService] = None,
         circus_breaker: Optional[BreakCircusService] = None,
         breaker_circus: Optional[BreakCircusService] = None,
+        approval_strategy: Optional[ActionApprovalStrategy] = None,
     ) -> None:
         self.routing = routing or PluginRoutingService()
         self.extraction = extraction or ArgumentExtractionService()
@@ -44,6 +46,7 @@ class BasePipeline(ABC):
             extraction=self.extraction,
             execution=self.execution,
             circuit_breaker=self.circuit_breaker,
+            approval_strategy=approval_strategy,
         )
 
     @abstractmethod

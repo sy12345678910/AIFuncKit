@@ -52,11 +52,14 @@ class PluginRegisterClass:
         for method in methods:
             method.plugin_name = plugin_name
             stored: Any = method.name
-            action_name: Optional[str] = method.plugin_name
+
+            action_name: str = method.action_name
             if not action_name:
                 action_name = stored.__name__ if callable(stored) else str(stored)
                 method.action_name = action_name
+
             self.actions[action_name] = stored
+            self.actions[f"{plugin_name}.{action_name}"] = stored
 
         self.cached_metadata.extend(methods)
         self.plugins[plugin_name] = obj

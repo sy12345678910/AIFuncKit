@@ -19,12 +19,11 @@ class ActionApprovalStrategy:
         args: dict,
         is_acceptable_by_default: bool,
     ) -> bool:
-        if not is_acceptable_by_default:
-            if self.callback is None:
-                return False
+        if is_acceptable_by_default:
+            return True
 
         if self.callback is None:
-            return True
+            return False
 
         decision = self.callback(action_name, args)
         if inspect.isawaitable(decision):

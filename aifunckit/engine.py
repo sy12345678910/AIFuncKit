@@ -45,6 +45,8 @@ class AIEngine:
         self.cached_metadata: list[ActionMetadata] = []
         self.actions: dict[str, Callable[..., Any]] = {}
         self.plugins: dict[str, BasePlugin] = {}
+        approval_strategy = ActionApprovalStrategy(approval_callback)
+        self.approval_strategy = approval_strategy
 
         self.orchestrator: MasterOrchestrationEngine = MasterOrchestrationEngine(
             cached_metadata=self.cached_metadata,
@@ -60,6 +62,7 @@ class AIEngine:
             guard_model_path=guard_model_path,
             guard_tokenizer_path=guard_tokenizer_path,
             guard_threshold=guard_threshold,
+            approval_strategy=approval_strategy,
         )
         self.plugin_register = PluginRegisterClass(
             cached_metadata=self.cached_metadata,
@@ -69,7 +72,7 @@ class AIEngine:
         self.runtime_manager = RuntimeManager(
             orchestrator=self.orchestrator,
             plugin_register=self.plugin_register,
-            approval_strategy=ActionApprovalStrategy(approval_callback),
+            approval_strategy=approval_strategy,
         )
         logger.info(
             "AIEngine created (provider=%s, model=%s, routing=%s)",

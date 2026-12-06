@@ -25,6 +25,7 @@ from aifunckit._internal.orchestrator.orchestrator_services import (
 from aifunckit._internal.orchestrator.services.break_circus import BreakCircusService
 from aifunckit._internal.orchestrator.topology_resolver import topology_resolver
 from aifunckit._internal.schemas.orchestrator_schemas import LLMConfig, MetadataForLLM, ParamsForExecution, PromptConfig
+from aifunckit._internal.engine.action_approval import ActionApprovalStrategy
 
 class MasterOrchestrationEngine:
     """Facade that decomposes a prompt, resolves topology, and boots pipeline execution."""
@@ -45,6 +46,7 @@ class MasterOrchestrationEngine:
         guard_model_path: Optional[str] = None,
         guard_tokenizer_path: Optional[str] = None,
         guard_threshold: float = 0.85,
+        approval_strategy: Optional[ActionApprovalStrategy] = None,
     ) -> None:
         self.runtime_memory = AIRAGMemoryManager(db_path=db_path)
         self.llm_config = LLMConfig(
@@ -76,6 +78,7 @@ class MasterOrchestrationEngine:
         threshold = failure_threashold if failure_threashold is not None else failure_threshold
         self.breaker_circus = BreakCircusService(failure_threshold=threshold)
         self.client: Any = None
+        self.approval_strategy = approval_strategy or ActionApprovalStrategy()
 
     async def ensure_embedding_model(self) -> None:
         """Ensure the configured embedding model is loaded for vector encoding."""
@@ -131,6 +134,7 @@ class MasterOrchestrationEngine:
                 execution=self.execution,
                 breaker_circus=self.breaker_circus,
                 runtime_memory=self.runtime_memory,
+                approval_strategy=self.approval_strategy,
             ),
             PersistDecompositionMemoryStep(self.runtime_memory),
         )
