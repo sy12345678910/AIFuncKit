@@ -32,6 +32,11 @@ class PluginRoutingService:
             raise PluginNotFoundError("Database with plugins is empty or not found")
 
         task_lower: str = task.lower()
+        exact_meta = self._match_exact(task_lower, cached_metadata)
+        if exact_meta is not None:
+            logger.info("Exact routing match: action='%s'", metadata_action_name(exact_meta))
+            return exact_meta
+
 
         handler = self._routes.get(self.routing_model)
         if handler is None:
@@ -130,7 +135,11 @@ class PluginRoutingService:
         for meta in context.metadata.cached_metadata:
             if meta.description_embedding is not None:
                 continue
-            description: str = meta.description or metadata_action_name(meta)
+            action_name = metadata_action_name(meta)
+            description: str = (
+                f"{action_name}: {meta.description}" if meta.description else action_name
+            )
+
             try:
                 vector: NDArray[np.float32] = await maybe_await(
                     context.embedding._encode_text(str(description))
@@ -142,53 +151,17 @@ class PluginRoutingService:
                     metadata_action_name(meta),
                     exc,
                 )
+                
+    def _match_exact(self, task_lower: str, cached_metadata: list[ActionMetadata]) -> ActionMetadata | None:
+        cleaned = task_lower.strip().lower()
+        for meta in cached_metadata:
+            action = metadata_action_name(meta).strip().lower()
+            plugin = (meta.plugin_name or "").strip().lower()
 
-    # async def route_blm(self, task: str, context: PipelineContext) -> dict[str, Any]:
-    #     """Route using a model-specific router when the optional laya dependency exists."""
-    #     cached_metadata = context.metadata.cached_metadata
-    #     try:
-    #         import laya
-    #     except ImportError as exc:
-    #         raise ImportError(
-    #             "BLM routing requires 'laya'. Install it via: pip install aifunckit[blm-routing]"
-    #         ) from exc
+            candidates = {action}
+            if plugin:
+                candidates.add(f"{plugin}.{action}")
 
-    #     try:
-    #         agent = laya.Router(preload=True)
-    #         options: dict[str, dict[str, Any]] = {}
-    #         meta_by_name: dict[str, dict[str, Any]] = {}
-
-    #         for m in cached_metadata:
-    #             name = metadata_action_name(m)
-    #             if not name:
-    #                 continue
-    #             options[name] = {
-    #                 "description": m.get("description", ""),
-    #                 "keywords": m.get("keywords", []),
-    #             }
-    #             meta_by_name[name] = m
-
-    #         question: dict[str, Any] = {
-    #             "method": {
-    #                 "type": "choice",
-    #                 "instruction": "Choose the most suitable method by description and keywords.",
-    #                 "options": options,
-    #             }
-    #         }
-    #         answer: Any = await asyncio.to_thread(agent.predict, task, question)
-    #         selected_method_name: Any = (
-    #             answer.get("answers", {}).get("method", {}).get("choice")
-    #         )
-
-    #         if selected_method_name in meta_by_name:
-    #             logger.info("BLM routing selected action '%s'", selected_method_name)
-    #             return meta_by_name[selected_method_name]
-
-    #         raise PluginNotFoundError(
-    #             f"Selected method '{selected_method_name}' not found in metadata"
-    #         )
-    #     except PluginNotFoundError:
-    #         raise
-    #     except Exception as exc:
-    #         logger.error("BLM routing failed: %s", exc, exc_info=True)
-    #         raise
+            if cleaned in candidates:
+                return meta
+        return None

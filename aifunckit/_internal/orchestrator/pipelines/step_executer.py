@@ -5,6 +5,9 @@ from typing import Any, Optional
 import numpy as np
 from numpy.typing import NDArray
 
+from aifunckit._internal.engine.action_approval import ActionApprovalStrategy
+from aifunckit._internal.events.progress import progress_events, ProgressEvent, ProgressStatus
+from aifunckit.exceptions.pipeline_exceptions import ActionApprovalRejectedException
 from aifunckit._internal.log_config import logger
 from aifunckit._internal.orchestrator.general_methods import maybe_await, extract_task_text
 from aifunckit._internal.orchestrator.services.action_execution import ActionExecutionService
@@ -24,11 +27,13 @@ class StepExecuter:
         extraction: Optional[ArgumentExtractionService] = None,
         execution: Optional[ActionExecutionService] = None,
         circuit_breaker: Optional[BreakCircusService] = None,
+        approval_strategy: Optional[ActionApprovalStrategy] = None,
     ) -> None:
         self.routing = routing or PluginRoutingService()
         self.extraction = extraction or ArgumentExtractionService()
         self.execution = execution or ActionExecutionService()
         self.circuit_breaker = circuit_breaker or BreakCircusService()
+        self.approval_strategy = approval_strategy or ActionApprovalStrategy()
 
     async def _execute_task_node(
         self,
@@ -48,8 +53,33 @@ class StepExecuter:
 
         func_data, task_ctx, task_emb = result
         try:
+            approved = await self.approval_strategy.approve(
+                action_name=func_data.action_name,
+                args=func_data.args,
+                is_acceptable_by_default=func_data.is_acceptable_by_default,
+            )
+            if not approved:
+                await progress_events.publish(ProgressEvent(
+                    action_name=func_data.action_name,
+                    status=ProgressStatus.REJECTED,
+                    progress=1.0,
+                    metadata={"args": func_data.args},
+                ))
+                rejected = ExecutionPayload(
+                    method=None,
+                    action_name=func_data.action_name,
+                    plugin_name=func_data.plugin_name,
+                    args=func_data.args,
+                    result={"status": "rejected", "reason": "approval_denied"},
+                    has_result=True,
+                    is_acceptable_by_default=False,
+                )
+                context.execution_results.append(rejected)
+                return rejected
+
             executed = await self.execution.execute(func_data)
-            func_data["result"] = executed
+            func_data.result = executed
+            func_data.has_result = True
             context.execution_results.append(func_data)
 
             self._update_context_after_execution(func_data, executed, context, task)
@@ -124,12 +154,10 @@ class StepExecuter:
                         exc,
                         exc_info=True,
                     )
-                    plugin_meta = ExecutionPayload(
-                        name= task_str,
-                        execution_type= "parallel",
-                        type= "general",
-                        file= "main",
-                    )
+                    plugin_meta = None
+
+            if plugin_meta is None:
+                return None
 
             plugin_name: str = plugin_meta.plugin_name
             plugin_context: dict[str, Any] = self._build_extraction_context(context, plugin_name)

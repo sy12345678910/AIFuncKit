@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Optional
 
+from aifunckit._internal.engine.action_approval import ActionApprovalStrategy
 from aifunckit._internal.log_config import logger
 from aifunckit._internal.orchestrator.services.action_execution import ActionExecutionService
 from aifunckit._internal.orchestrator.services.argument_extraction import ArgumentExtractionService
@@ -25,6 +26,7 @@ class ExecutePipelineStep(BasePipelineServiceClass):
         execution: ActionExecutionService,
         breaker_circus: BreakCircusService,
         runtime_memory: Any = None,
+        approval_strategy: Optional[ActionApprovalStrategy] = None,
     ) -> None:
         self.topology_resolver = topology_resolver
         self.routing = routing
@@ -32,6 +34,7 @@ class ExecutePipelineStep(BasePipelineServiceClass):
         self.execution = execution
         self.breaker_circus = breaker_circus
         self.runtime_memory = runtime_memory
+        self.approval_strategy = approval_strategy
 
     async def execute(self, context: PipelineContext) -> None:
         pipeline_cls = self.topology_resolver.resolve(context)
@@ -40,6 +43,7 @@ class ExecutePipelineStep(BasePipelineServiceClass):
             extraction=self.extraction,
             execution=self.execution,
             circuit_breaker=self.breaker_circus,
+            approval_strategy=self.approval_strategy,
         )
         pipeline.validate_state(context)
         snapshot = StateManagerService(context=context)
